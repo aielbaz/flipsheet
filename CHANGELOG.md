@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.1](https://github.com/aielbaz/flipsheet/compare/flipsheet-v1.0.0...flipsheet-v1.0.1) (2026-12-28)
+
+
+### Bug Fixes
+
+* keep manual duplex backs on the right sheets ([bab14b6](https://github.com/aielbaz/flipsheet/commit/bab14b609b5de4bd3060bda8685f2faba94efd7c))
+
 ## 1.0.0 (2026-10-27)
 
 
