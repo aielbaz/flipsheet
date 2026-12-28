@@ -81,6 +81,29 @@ def render_side(path: str, index: int) -> bytes:
             return doc[index].get_pixmap(dpi=PREVIEW_DPI).tobytes("png")
 
 
+def write_backs(path: str, *, turn: bool) -> str:
+    """Write the back sides of PATH in the order they must be printed, and return the file.
+
+    The last sheet printed is on top of the reloaded stack, so the backs go last first. With
+    an odd number of sides that sheet gets a blank back. TURN rotates the backs by 180 degrees.
+
+    This is done here because the CUPS page-set option can add a blank page of its own.
+    """
+    out = path + ".backs.pdf"
+    with PYMUPDF_LOCK:
+        import pymupdf
+        with pymupdf.open(path) as doc:
+            if len(doc) % 2:
+                last = doc[-1].rect
+                doc.new_page(width=last.width, height=last.height)
+            doc.select(list(range(len(doc) - 1, 0, -2)))
+            if turn:
+                for page in doc:
+                    page.set_rotation((page.rotation + 180) % 360)
+            doc.save(out)
+    return out
+
+
 def printable_areas(printer: str) -> dict[str, tuple[float, ...]]:
     """Per paper size, the sheet size and the unprintable border of this printer, from its PPD.
 
@@ -929,10 +952,7 @@ class Win(QMainWindow):
             self.ui(self.set_status, msg)
             return
         cmd_odd = lp + ["-o", "page-set=odd", ready]
-        cmd_even = lp + ["-o", "page-set=even"]
-        if o["flip"] == "long":
-            cmd_even += ["-o", "orientation-requested=6"]
-        cmd_even += ["-o", "outputorder=reverse", ready]
+        cmd_even = lp + [write_backs(ready, turn=o["flip"] == "long")] if even else []
 
         self.ui(self.set_status, f"Step 1 of 2: printing the fronts ({odd} sheets)…")
         self.log("Step 1: " + " ".join(cmd_odd))
@@ -967,7 +987,7 @@ class Win(QMainWindow):
             self.ui(self.set_status, "Cancelled before printing the backs.")
             return
 
-        self.ui(self.set_status, f"Step 2 of 2: printing the backs ({even} sheets)…")
+        self.ui(self.set_status, f"Step 2 of 2: printing the backs ({odd} sheets)…")
         self.log("Step 2: " + " ".join(cmd_even))
         if not o["dry"]:
             self.run_lp(cmd_even)
